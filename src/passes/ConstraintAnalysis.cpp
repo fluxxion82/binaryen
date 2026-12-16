@@ -602,6 +602,38 @@ struct ConstraintAnalysis
     return nullptr;
   }
 
+  // Two signed constraints can prove an unsigned comparison that neither
+  // proves alone: if x >=_s 0 and x <_s y then y is positive too, and so
+  // x <_u y. The same holds for <=. (optimize-instructions folds a signed
+  // range check into such an unsigned comparison.)
+  Result provesUnsignedFromSigned(const LocalConstraint& condition,
+                                  const BasicBlockConstraintMap& constraints) {
+    using namespace Abstract;
+
+    auto& [op, term] = condition.constraint;
+    if (op != LtU && op != LeU && op != GtU && op != GeU) {
+      return Unknown;
+    }
+
+    auto zero = Literal::makeZero(getFunction()->getLocalType(condition.local));
+    auto provesRange = [&](Index x, Op unsignedOp, const Term& y) {
+      // x >=_u y is the negation of x <_u y, and x >_u y of x <=_u y.
+      auto upper = (unsignedOp == LtU || unsignedOp == GeU) ? LtS : LeS;
+      if (constraints.proves({x, {GeS, {zero}}}) == True &&
+          constraints.proves({x, {upper, y}}) == True) {
+        return (unsignedOp == LtU || unsignedOp == LeU) ? True : False;
+      }
+      return Unknown;
+    };
+
+    auto result = provesRange(condition.local, op, term);
+    if (auto* y = std::get_if<Index>(&term); result == Unknown && y) {
+      // The local with the two signed constraints may be the one on the right.
+      result = provesRange(*y, flipRelational(op), {condition.local});
+    }
+    return result;
+  }
+
   // Given an expression and the constraints on it, parse it into a constraint
   // if we can, and optimize it.
   void optimizeConstraint(Expression** currp,
@@ -624,6 +656,9 @@ struct ConstraintAnalysis
     }
 
     auto result = constraints.proves(*parsed);
+    if (result == Unknown) {
+      result = provesUnsignedFromSigned(*parsed, constraints);
+    }
     if (result == Unknown) {
       // If we parsed something using two locals, like x != y, we can also look
       // for the flipped condition among y's constraints TODO

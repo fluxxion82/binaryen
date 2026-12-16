@@ -531,10 +531,8 @@
     (local $i i32)
     (local $sum i32)
     ;; A loop over the array that checks each index. At -O3 the check becomes a
-    ;; single comparison, i >=u len.
-    ;; TODO: constraint-analysis could remove the check, using the loop's exit
-    ;;       condition, but it cannot yet prove an unsigned comparison from
-    ;;       i >=s 0 and i <s len.
+    ;; single comparison, i >=u len. On a second -O3 (or with --converge),
+    ;; constraint-analysis can use i >=s 0 and i <s len to remove it.
     (block $exit
       (loop $loop
         (br_if $exit

@@ -14,10 +14,9 @@
   ;; CHECK:      (import "env" "get" (func $get (type $3) (result (ref null $A))))
   (import "env" "get" (func $get (result (ref null $A))))
 
-  ;; CHECK:      (import "env" "out-of-bounds" (func $out-of-bounds (type $4)))
   (import "env" "out-of-bounds" (func $out-of-bounds))
 
-  ;; CHECK:      (func $test (type $5) (param $0 (ref null $A)) (param $1 (ref null $A)) (result i32)
+  ;; CHECK:      (func $test (type $4) (param $0 (ref null $A)) (param $1 (ref null $A)) (result i32)
   ;; CHECK-NEXT:  (ref.test (ref null $B)
   ;; CHECK-NEXT:   (select (result (ref null $A))
   ;; CHECK-NEXT:    (call $get)
@@ -53,7 +52,7 @@
     )
   )
 
-  ;; CHECK:      (func $range-check-in-loop (type $6) (param $0 (ref $array)) (result i32)
+  ;; CHECK:      (func $range-check-in-loop (type $5) (param $0 (ref $array)) (result i32)
   ;; CHECK-NEXT:  (local $1 i32)
   ;; CHECK-NEXT:  (local $2 i32)
   ;; CHECK-NEXT:  (loop $loop
@@ -63,15 +62,6 @@
   ;; CHECK-NEXT:     (i32.const 100)
   ;; CHECK-NEXT:    )
   ;; CHECK-NEXT:    (then
-  ;; CHECK-NEXT:     (if
-  ;; CHECK-NEXT:      (i32.ge_u
-  ;; CHECK-NEXT:       (local.get $1)
-  ;; CHECK-NEXT:       (i32.const 100)
-  ;; CHECK-NEXT:      )
-  ;; CHECK-NEXT:      (then
-  ;; CHECK-NEXT:       (call $out-of-bounds)
-  ;; CHECK-NEXT:      )
-  ;; CHECK-NEXT:     )
   ;; CHECK-NEXT:     (local.set $2
   ;; CHECK-NEXT:      (i32.add
   ;; CHECK-NEXT:       (local.get $2)
@@ -97,10 +87,8 @@
     (local $i i32)
     (local $sum i32)
     ;; A range check inside a loop over [0, 100). optimize-instructions turns
-    ;; the check into one unsigned comparison.
-    ;; TODO: constraint-analysis removes the two signed comparisons, but it
-    ;;       cannot yet prove the unsigned one from i >=s 0 and i <s 100, so
-    ;;       the check stays.
+    ;; the check into one unsigned comparison. constraint-analysis removes
+    ;; it using i >=s 0 and i <s 100.
     (loop $loop
       (if
         (i32.lt_s (local.get $i) (i32.const 100))
@@ -128,7 +116,7 @@
     (local.get $sum)
   )
 
-  ;; CHECK:      (func $range-check-in-loop-local (type $7) (param $0 (ref $array)) (param $1 i32) (result i32)
+  ;; CHECK:      (func $range-check-in-loop-local (type $6) (param $0 (ref $array)) (param $1 i32) (result i32)
   ;; CHECK-NEXT:  (local $2 i32)
   ;; CHECK-NEXT:  (local $3 i32)
   ;; CHECK-NEXT:  (local.set $1
@@ -144,15 +132,6 @@
   ;; CHECK-NEXT:     (local.get $2)
   ;; CHECK-NEXT:    )
   ;; CHECK-NEXT:    (then
-  ;; CHECK-NEXT:     (if
-  ;; CHECK-NEXT:      (i32.le_u
-  ;; CHECK-NEXT:       (local.get $1)
-  ;; CHECK-NEXT:       (local.get $2)
-  ;; CHECK-NEXT:      )
-  ;; CHECK-NEXT:      (then
-  ;; CHECK-NEXT:       (call $out-of-bounds)
-  ;; CHECK-NEXT:      )
-  ;; CHECK-NEXT:     )
   ;; CHECK-NEXT:     (local.set $3
   ;; CHECK-NEXT:      (i32.add
   ;; CHECK-NEXT:       (local.get $3)
