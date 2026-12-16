@@ -2475,10 +2475,44 @@ TEST(ConstraintTest, ParseProvenBounds) {
     EXPECT_TRUE(parsed.hasUnknown);
   }
 
-  // GeS and GeU emit nothing even when the other operand has bounded max bits.
-  for (auto op : {GeSInt32, GeUInt32}) {
-    auto* expr = builder.makeBinary(
-      op, builder.makeLocalGet(0, Type::i32), makeMasked(1, 255, Type::i32));
+  // A non-negative other operand gives a signed lower bound of zero.
+  for (auto c : {
+         Case{GtSInt32, Type::i32, GtS, zero32},
+         Case{GeSInt32, Type::i32, GeS, zero32},
+       }) {
+    auto* masked = makeMasked(1, 255, Type::i32);
+    auto* expr =
+      builder.makeBinary(c.wasmOp, builder.makeLocalGet(0, Type::i32), masked);
+    EXPECT_EQ(LocalConstraint::parse(expr), std::nullopt);
+    auto parsed = ParsedAndedConstraints::parse(expr);
+    EXPECT_TRUE(parsed.hasUnknown);
+    ASSERT_EQ(parsed.size(), 1);
+    EXPECT_EQ(parsed[0],
+              (LocalConstraint{0, Constraint{c.expectedOp, {c.expectedLit}}}));
+    parsed.negate();
+    EXPECT_TRUE(parsed.empty());
+  }
+
+  // The same with the operands flipped.
+  for (auto c : {
+         Case{LtSInt32, Type::i32, GtS, zero32},
+         Case{LeSInt32, Type::i32, GeS, zero32},
+       }) {
+    auto* masked = makeMasked(1, 255, Type::i32);
+    auto* expr =
+      builder.makeBinary(c.wasmOp, masked, builder.makeLocalGet(0, Type::i32));
+    auto parsed = ParsedAndedConstraints::parse(expr);
+    EXPECT_TRUE(parsed.hasUnknown);
+    ASSERT_EQ(parsed.size(), 1);
+    EXPECT_EQ(parsed[0],
+              (LocalConstraint{0, Constraint{c.expectedOp, {c.expectedLit}}}));
+  }
+
+  // GeU emits nothing even when the other operand has bounded max bits.
+  {
+    auto* expr = builder.makeBinary(GeUInt32,
+                                    builder.makeLocalGet(0, Type::i32),
+                                    makeMasked(1, 255, Type::i32));
     auto parsed = ParsedAndedConstraints::parse(expr);
     EXPECT_TRUE(parsed.empty());
     EXPECT_TRUE(parsed.hasUnknown);

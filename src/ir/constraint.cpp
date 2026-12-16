@@ -983,10 +983,12 @@ localConstraintParseInternal(Expression* curr,
       auto type = left->type;
       // If the other expression's upper bits are known to be zero then it is
       // non-negative and at most |otherMax|, which gives a tighter upper bound
-      // (e.g. x <_u (y & 255) => x <_u 255).
+      // (e.g. x <_u (y & 255) => x <_u 255). It also gives a signed lower bound
+      // of zero (e.g. x >_s (y & 255) => x >_s 0).
       std::optional<Literal> otherMax;
       if (boundOp == Abstract::LtS || boundOp == Abstract::LtU ||
-          boundOp == Abstract::LeS || boundOp == Abstract::LeU) {
+          boundOp == Abstract::LeS || boundOp == Abstract::LeU ||
+          boundOp == Abstract::GtS || boundOp == Abstract::GeS) {
         auto otherMaxBits = Bits::getMaxBits(other);
         if (otherMaxBits < type.getByteSize() * 8) {
           otherMax =
@@ -1014,12 +1016,20 @@ localConstraintParseInternal(Expression* curr,
           bound = otherMax;
           break;
         case Abstract::GtS:
-          bound = Literal::makeSignedMin(type);
+          // If the other expression is non-negative then so is the local.
+          bound =
+            otherMax ? Literal::makeZero(type) : Literal::makeSignedMin(type);
           break;
         case Abstract::GtU:
           bound = Literal::makeZero(type);
           break;
         case Abstract::GeS:
+          // As with GtS, but without a maximum there is nothing to prove:
+          // x >=_s INT_MIN would tell us nothing.
+          if (otherMax) {
+            bound = Literal::makeZero(type);
+          }
+          break;
         case Abstract::GeU:
           // Nothing to prove here.
           break;
